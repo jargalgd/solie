@@ -10,3 +10,8 @@ api/files/
 *.log
 .pgdata/
 api/backups/
+
+# Local notes and editor settings
+.vscode/
+Solie.docx
+`README.txt
