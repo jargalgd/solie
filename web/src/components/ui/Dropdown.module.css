@@ -1,0 +1,69 @@
+/* The closed box looks like the form's select (Form.module.css); the open list like the place menu (WherePicker). */
+.root { position: relative; }
+.button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.button:hover:not(:disabled) { border-color: var(--line-strong); }
+.button[aria-expanded='true'] { border-color: var(--brand-strong); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.invalid { border-color: var(--danger); }
+.text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chevron { flex: none; color: var(--text-muted); transition: rotate 0.15s ease; }
+.up { rotate: 180deg; }
+
+.menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.group { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 0.75rem; font-weight: 700; color: var(--text-muted); }
+.option[aria-selected='true'] { font-weight: 700; color: var(--brand-strong); }
+.active { background: var(--surface-strong); }
+
+/* a thin green line: no arrows, no track (the user, 2026-12-23) */
+/* 4px of line, 4px clear of the edge */
+.menu::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+.menu::-webkit-scrollbar-track { margin: 4px 0; background: transparent; }
+.menu::-webkit-scrollbar-thumb { border: solid transparent; border-width: 4px 6px 4px 2px; /* 6px clear on the right, 4px top and bottom */ border-radius: 6px; background: var(--brand-strong); background-clip: padding-box; }
+.menu::-webkit-scrollbar-button { display: none; height: 0; }
+
+/* inline: a bare «3 км ▾» inside a chip, in the chip's own colour */
+.inlineField { display: inline-flex; }
+.button.inline { width: auto; min-height: 0; padding: 0; gap: 2px; border: 0; background: none; color: inherit; font: inherit; }
+.button.inline:hover:not(:disabled) { text-decoration: underline; }
+.button.inline .chevron { color: inherit; }
+.inlineField .menu { min-width: 140px; color: var(--text); font-weight: 400; }

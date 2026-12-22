@@ -1,0 +1,21 @@
+[Unit]
+Description=Solie web (Next.js, :3100)
+After=network.target solie-api.service
+
+[Service]
+User=solie
+Group=solie
+WorkingDirectory=/srv/solie/web
+Environment=NODE_ENV=production
+Environment=API_ORIGIN=http://127.0.0.1:4100
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3100 -H 127.0.0.1
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/solie/web/.next
+
+[Install]
+WantedBy=multi-user.target

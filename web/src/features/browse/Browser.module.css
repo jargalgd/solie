@@ -1,0 +1,139 @@
+.wrap { display: flex; flex-direction: column; gap: calc(var(--space-4) * 1.2); min-width: 0; }
+.filters { display: flex; flex-direction: column; gap: var(--space-3); }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex: 1 1 100%; }
+.sectionTitle { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px; /* as tall as the boxes in the panel */
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.filterButton:hover, .filterButton[aria-expanded='true'] { border-color: var(--brand-strong); color: var(--brand-strong); }
+.filterCount {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+/* the filter panel in the site's look: flat, round controls, the brand colour on what is chosen */
+.moreBody {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+/*
+ * Three equal columns on wide screens, the same in both rows: aimag | sum | name search, then way | price | order.
+ * Every heading one line of one height, every control 48px, so tops and bottoms line up.
+ */
+.moreBody > fieldset:first-child { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .moreBody { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--space-5); }
+  .moreBody > fieldset:first-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--space-5); align-items: end; }
+  .moreBody > fieldset:first-child > div:first-of-type { display: contents; }
+}
+.moreBody legend, .moreBody > div > label, .moreBody > div > span:first-child {
+  display: block;
+  height: 24px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 24px;
+}
+.moreBody > fieldset:first-child > legend {
+  /* the panel's title: the home groups' type («Шинэ») a size smaller, in the brand colour */
+  height: auto;
+  margin-bottom: var(--space-3);
+  color: var(--brand-strong);
+  font-size: var(--text-xl);
+  font-style: italic;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+/* Select puts a 4px gap under its label: take it off the margin */
+.moreBody > div > label, .moreBody > div > span:first-child { margin-bottom: var(--space-1); }
+/* the shared drop-down as a pill here */
+.filters [data-dropdown], .moreBody [data-dropdown] { height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-full); }
+/* something other than «all» chosen: its text in the brand colour (the user, 2026-12-23) */
+.moreBody [data-dropdown][data-chosen] { color: var(--brand-strong); font-weight: 700; }
+.moreBody select, .moreBody input {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.moreBody select { padding-right: 40px; cursor: pointer; }
+/* browsers without the customizable list: their own arrow off, ours drawn in */
+@supports not (appearance: base-select) {
+  .moreBody select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9199' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+  }
+}
+.moreBody .range {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+}
+.moreBody .range:focus-within { border-color: var(--brand-strong); }
+.moreBody .range input { flex: 1; min-width: 0; height: 46px; min-height: 0; border: 0; background: transparent; text-align: center; }
+.moreBody .range input:not(:placeholder-shown) { color: var(--brand-strong); font-weight: 700; }
+.rangeBar { flex: none; width: 1px; height: 24px; background: var(--line); }
+.moreBody select:disabled { opacity: 0.5; cursor: default; }
+.moreBody select:focus, .moreBody input:focus { border-color: var(--brand-strong); }
+.moreBody button[aria-pressed] {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.moreBody button[aria-pressed='false']:hover { border-color: var(--brand-strong); color: var(--brand-strong); }
+.moreBody button[aria-pressed='true'] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.moreButton { display: flex; justify-content: center; }
+@media (min-width: 768px) {
+  .filters { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .where { flex: 1 1 100%; }
+}
+.heroNotice { margin: 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius); background: var(--bg); color: var(--danger); font-size: var(--text-sm); }
+
+/* the band on category, free and search pages (the home page has SearchHero) */
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--hero);
+  color: var(--on-hero);
+}
+.bandTitle { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.02em; }
+.bandBox { max-width: 760px; margin-top: 0; }
+@media (min-width: 768px) { .band { padding: var(--space-6); } }

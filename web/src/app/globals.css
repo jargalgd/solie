@@ -1,0 +1,187 @@
+/*
+ * Solie design base (PLAN §9 UI rules): colours, type, radii and spacing come from these variables only.
+ * The brand colour: #C8FE00 lime (the user, 2026-12-23), a fill with dark text on it; --brand-strong is the
+ * readable brand colour for text on the page. Changed here in one place.
+ * Text contrast ≥ 4.5:1 on its background (N-08); touch targets ≥ 44px (--tap).
+ */
+:root {
+  --brand: #c8fe00;
+  --brand-strong: #4a6500;
+  --brand-soft: #f3ffd1;
+  --on-brand: #141a00;
+
+  --bg: #ffffff;
+  --surface: #f6f7f8;
+  --surface-strong: #eceef1;
+  --line: #dfe2e6;
+  --text: #16191d;
+  --text-muted: #59616b;
+  --danger: #c0262d;
+  --danger-soft: #fdecec;
+  --warning: #7a6300;
+  /* «Үнэгүй» in the brand colour: no orange anywhere (the user, 2026-12-22) */
+  --free: #4a6500;
+  --free-soft: #f3ffd1;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 13px;
+  --radius-full: 999px;
+
+  --tap: 44px;
+  /* Solie's controls: buttons, boxes and lists all this tall, all round (the user, 2026-12-23) */
+  --control: 48px;
+  --header-h: 72px;
+  --nav-h: 60px;
+  --content-max: 1340px;
+  --focus: 0 0 0 3px rgba(74, 101, 0, 0.45);
+  --line-strong: #b9bec5;
+
+  color-scheme: light;
+
+  /* flat: no gradients, no shadows (the user, 2026-12-22): the search band, tiles and badges are solid brand */
+  --hero: #c8fe00;
+  --tile: #c8fe00;
+  --tile-hover: #b5e600;
+  --on-hero: #141a00;
+  --shadow-sm: none;
+  --shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: #c8fe00;
+    --brand-strong: #d9ff4d;
+    --brand-soft: #2a3310;
+    --on-brand: #141a00;
+    --bg: #111416;
+    --surface: #1a1e21;
+    --surface-strong: #23282c;
+    --line: #2f353a;
+    --text: #eef1f3;
+    --text-muted: #a3acb5;
+    --danger: #ff6b6b;
+    --danger-soft: #3a1c1d;
+    --warning: #e6cc5a;
+    --free: #d9ff4d;
+    --free-soft: #2a3310;
+    --focus: 0 0 0 3px rgba(200, 254, 0, 0.5);
+    --line-strong: #4a535b;
+    color-scheme: dark;
+    --hero: #c8fe00;
+    --on-hero: #141a00;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration: none; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--radius-sm); }
+/* typing places: the caret is enough, no ring (the box around them darkens its line instead) */
+input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: none; }
+
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+
+/* the browser's own ✕ in search boxes: not wanted (the user, 2026-12-22) */
+input[type='search']::-webkit-search-cancel-button, input[type='search']::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/*
+ * Drop-down lists in the site's look where the browser can (customizable select, Chromium 135+): a flat panel like
+ * the place menu (WherePicker), rounded rows, the chosen one in the brand colour. Other browsers keep their own list.
+ */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  /* the closed box: the chosen text in the middle of its height, the arrow at the right end */
+  select { display: flex; align-items: center; gap: var(--space-2); }
+  select:not([multiple]) { padding-right: var(--space-4) !important; }
+  select::picker-icon { margin-left: auto; }
+  ::picker(select) {
+    margin-top: 6px;
+    max-height: 320px;
+    padding: var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    overflow-y: auto;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  select option:hover, select option:focus-visible { background: var(--surface-strong); outline: none; box-shadow: none; }
+  select option:checked { color: var(--brand-strong); font-weight: 700; background: transparent; }
+  select option:checked:hover { background: var(--surface-strong); }
+  select option::checkmark { order: 1; margin-left: auto; color: var(--brand-strong); }
+  select optgroup { padding-top: var(--space-1); font-size: var(--text-xs, 0.75rem); font-weight: 700; color: var(--text-muted); }
+  /* the same line chevron as the place menu */
+  select::picker-icon {
+    content: '';
+    width: 16px;
+    height: 16px;
+    background: var(--text-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 0.15s ease;
+  }
+  select:open::picker-icon { rotate: 180deg; }
+}
+
+/* Scroll bars everywhere: a thin green line 4px clear of the edges, no arrows, no track (the user, 2026-12-23) */
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+::-webkit-scrollbar-track { margin: 4px 0; background: transparent; }
+::-webkit-scrollbar-thumb { border: solid transparent; border-width: 4px 6px 4px 2px; /* 6px clear on the right, 4px top and bottom */ border-radius: 6px; background: var(--brand-strong); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox has no -webkit- bars: the standard ones, as near as it gets */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-width: thin; scrollbar-color: var(--brand-strong) transparent; }
+}
+
+/* check boxes and radios in the brand's readable green */
+input[type='checkbox'], input[type='radio'] { accent-color: var(--brand-strong); }

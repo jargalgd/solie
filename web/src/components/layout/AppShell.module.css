@@ -1,0 +1,180 @@
+.skip { position: absolute; left: -9999px; top: 0; }
+.skip:focus { left: var(--space-3); top: var(--space-3); z-index: 2000; padding: var(--space-2) var(--space-3); background: var(--bg); border-radius: var(--radius); }
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--header-h);
+  background: var(--bg);
+}
+.headerInner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+/* the logo 30% over text-2xl, 30px in from the left (the user, 2026-12-23) */
+.logo { margin-left: 30px; font-weight: 800; font-style: italic; font-size: calc(var(--text-2xl) * 1.3); line-height: 1; color: var(--brand-strong); letter-spacing: -0.03em; }
+@media (max-width: 520px) { .logo { margin-left: var(--space-1); } }
+/* «.mn» in the text colour: white in the dark scheme, near-black in the light one (white would vanish there) */
+.logoTld { color: var(--text); }
+
+.main {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  min-height: calc(100dvh - var(--header-h));
+}
+
+.userSlot { margin-left: auto; width: 72px; }
+/* «Зар нэмэх»: the one filled button in the header, at the right (wide screens; phones use the bottom bar) */
+.post { display: none; }
+@media (min-width: 768px) {
+  .post {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--tap);
+    padding: 0 var(--space-5) 0 var(--space-4);
+    border-radius: var(--radius-full);
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: var(--text-md);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .post:hover { background: var(--brand-strong); }
+  .headerInner > .post { margin-left: var(--space-2); }
+  .headerInner > .post + * { margin-left: 0; }
+}
+.signIn, .userName {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  font-weight: 600;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* sign in: a green outline and green text, filled green under the pointer (as the empty states' buttons) */
+.signIn { border: 1px solid var(--brand-strong); padding: 0 var(--space-5); border-radius: var(--radius-full); color: var(--brand-strong); font-weight: 700; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.signIn:hover { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.userName:hover { background: var(--surface); }
+.userName { border: 1px solid var(--line); border-radius: var(--radius-full); padding: 0 var(--space-4); }
+.userName { gap: var(--space-2); }
+.userName svg { flex: none; color: var(--brand-strong); }
+.userName.userOn { color: var(--brand-strong); font-weight: 700; border-color: var(--brand-strong); }
+
+/* phones: the bar at the bottom */
+.bottomNav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.topNav { display: none; }
+
+.navItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--tap);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.navItem.active { color: var(--brand-strong); font-weight: 600; }
+.bottomNav .navPrimary svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: var(--radius-full);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+@media (min-width: 768px) {
+  .bottomNav { display: none; }
+  /* on the right, before «Зар нэмэх»; «Нүүр» is the logo */
+  .topNav { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
+  .topNav .navItem { flex-direction: row; gap: var(--space-2); padding: 0 var(--space-4); border-radius: var(--radius-full); color: var(--text); font-size: var(--text-md); font-weight: 500; }
+  .topNav .navItem:hover { background: var(--surface); }
+  /* the page you are on: its text and icon green, no fill (the user, 2026-12-23) */
+  .topNav .navItem.active { color: var(--brand-strong); font-weight: 700; }
+  .main { padding-bottom: var(--space-6); }
+}
+
+.userBox { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.userBox .userName { margin-left: 0; }
+.bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--radius-full);
+}
+.bell:hover { background: var(--surface); }
+.bellCount {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.footer {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) calc(var(--nav-h) + var(--space-5));
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  border-top: 1px solid var(--line);
+}
+.footer a { text-decoration: underline; }
+@media (min-width: 768px) { .footer { padding-bottom: var(--space-5); } }
+
+.navIcon { position: relative; display: inline-flex; }
+.navCount {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.footerLinks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.footerLinks a { text-decoration: none; }
+.footerLinks a:hover { text-decoration: underline; color: var(--text); }

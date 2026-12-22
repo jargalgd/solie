@@ -1,0 +1,14 @@
+.page { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); color: var(--text-muted); }
+.nav a:hover { color: var(--text); text-decoration: underline; }
+/* Solie title: italic, heavy, brand colour (as the home groups') */
+.title { color: var(--brand-strong); font-size: var(--text-2xl); font-weight: 800; font-style: italic; line-height: 1.2; letter-spacing: -0.03em; }
+.updated { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.draft { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--free-soft); color: var(--free); font-size: var(--text-sm); font-weight: 600; }
+.body { line-height: 1.7; }
+/* Solie title: italic, heavy, brand colour (as the home groups') */
+.body h2 { margin: var(--space-5) 0 var(--space-2); color: var(--brand-strong); font-size: var(--text-lg); font-weight: 800; font-style: italic; letter-spacing: -0.02em; }
+.body p, .body ul { margin: 0 0 var(--space-3); }
+.body ul { padding-left: var(--space-5); }
+.body li { margin-bottom: var(--space-1); }
+.body a { color: var(--brand-strong); text-decoration: underline; }

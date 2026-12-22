@@ -1,0 +1,16 @@
+[Unit]
+Description=Solie daily backup (pg_dump, keeps 14) and copy to another server
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=solie
+Group=solie
+WorkingDirectory=/srv/solie/api
+Environment=NODE_ENV=production
+Environment=BACKUP_DIR=/var/backups/solie
+ExecStart=/usr/bin/node scripts/backup.js
+ExecStartPost=/usr/bin/node scripts/backup.js --verify
+# Off-site copy (PLAN section 11): set BACKUP_REMOTE in /etc/solie-backup.env, e.g. backup@other-host:/backups/solie
+EnvironmentFile=-/etc/solie-backup.env
+ExecStartPost=/bin/sh -c 'if [ -n "$BACKUP_REMOTE" ]; then rsync -a --delete /var/backups/solie/ "$BACKUP_REMOTE/db/" && rsync -a /var/lib/solie/files/public/ "$BACKUP_REMOTE/files/"; fi'

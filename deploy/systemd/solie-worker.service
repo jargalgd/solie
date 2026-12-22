@@ -1,0 +1,21 @@
+[Unit]
+Description=Solie worker (jobs: matching, alerts, clean-up)
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=solie
+Group=solie
+WorkingDirectory=/srv/solie/api
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node worker.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/solie/files
+
+[Install]
+WantedBy=multi-user.target

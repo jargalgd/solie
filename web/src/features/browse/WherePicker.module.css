@@ -1,0 +1,64 @@
+.root { position: relative; flex: none; max-width: 45%; }
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  /* a pill as tall as the search button, text the size of the input's on phones */
+  height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover { background: var(--surface); }
+.button:disabled { cursor: progress; opacity: 0.8; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin { flex: none; color: var(--brand-strong); }
+.chevron { flex: none; color: var(--text-muted); }
+
+.menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 10px);
+  left: 0;
+  min-width: 200px;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+}
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.option[aria-selected='true'] { font-weight: 700; color: var(--brand-strong); }
+.active { background: var(--surface-strong); }
+
+@media (max-width: 520px) {
+  .root { max-width: 45%; }
+  .button { gap: 2px; padding: 0 var(--space-1) 0 var(--space-3); font-size: var(--text-sm); }
+  .menu { min-width: 180px; }
+}
+
+/* a thin green line: no arrows, no track */
+/* 4px of line, 4px clear of the edge */
+.menu::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+.menu::-webkit-scrollbar-track { margin: 4px 0; background: transparent; }
+.menu::-webkit-scrollbar-thumb { border: solid transparent; border-width: 4px 6px 4px 2px; /* 6px clear on the right, 4px top and bottom */ border-radius: 6px; background: var(--brand-strong); background-clip: padding-box; }
+.menu::-webkit-scrollbar-button { display: none; height: 0; }

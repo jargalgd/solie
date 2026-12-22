@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.next/
+out/
+coverage/
+files/
+api/files/
+*.log
+.pgdata/
+api/backups/

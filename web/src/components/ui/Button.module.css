@@ -1,0 +1,36 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: var(--text-md);
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.block { display: flex; width: 100%; }
+
+.primary { background: var(--brand); color: var(--on-brand); }
+.primary:hover:not(:disabled) { background: var(--tile-hover); }
+/* Solie style, as the chips: a quiet outline; on hover the line and the text turn green (no fill) */
+.secondary, .ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.secondary:hover:not(:disabled), .ghost:hover:not(:disabled) { border-color: var(--brand-strong); color: var(--brand-strong); }
+.danger { background: transparent; color: var(--danger); border-color: var(--danger); font-weight: 700; }
+.danger:hover:not(:disabled) { background: var(--danger-soft); }
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }

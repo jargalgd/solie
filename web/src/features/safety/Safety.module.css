@@ -1,0 +1,47 @@
+.lead { margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--text-sm); }
+.hint { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--text-xs); }
+.menu { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.textButton:hover { color: var(--text); background: var(--surface); }
+.danger:hover { color: var(--danger); }
+.banner {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.stars { display: flex; gap: var(--space-1); }
+.star {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--line);
+  cursor: pointer;
+}
+.star[aria-checked='true'], .star.lit { color: #f5a524; }
+.star:hover { background: var(--surface); }
+.review { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.reviewHead { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.reviewStars { color: #f5a524; letter-spacing: 1px; }
+.reviewMeta { color: var(--text-muted); font-size: var(--text-xs); }
+.reviewBody { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.blockedRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }

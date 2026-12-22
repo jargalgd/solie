@@ -1,0 +1,40 @@
+{
+  "name": "solie-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solie REST + WebSocket API",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "devdb": "node scripts/devdb.js",
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "worker": "node worker.js",
+    "migrate": "node scripts/migrate.js",
+    "migrate:status": "node scripts/migrate.js --status",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "seed": "node scripts/seed.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.10",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-postgis": "0.3.3",
+    "@electric-sql/pglite-socket": "0.3.4"
+  }
+}

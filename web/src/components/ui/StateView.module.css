@@ -1,0 +1,59 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+}
+.title { margin: 0; font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.01em; }
+.empty {
+  max-width: 560px;
+  width: 100%;
+  margin: var(--space-6) auto;
+  padding: var(--space-7) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.empty .muted { max-width: 400px; font-size: var(--text-md); line-height: 1.55; }
+.badge {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: var(--space-1);
+  border-radius: 19px;
+  background: var(--tile);
+  color: var(--on-brand);
+}
+.action { margin-top: var(--space-2); }
+.muted { color: var(--text-muted); font-size: var(--text-sm); }
+/*
+ * The button of an empty or error state: a green outline and green text that fills green under the pointer
+ * (the user, 2026-12-23). `.action a, .action button` outranks Button's own colours.
+ */
+.retry, .action a, .action button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--brand-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--brand-strong);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.retry:hover, .action a:hover, .action button:hover:not(:disabled) { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--brand-strong);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

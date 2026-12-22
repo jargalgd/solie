@@ -1,0 +1,80 @@
+/*
+ * Categories: a brand-colour icon with its name under it, no tile behind (flat). One row at every width that
+ * scrolls sideways, with a brand-colour arrow at each end, always there (an outline once that end is reached).
+ */
+/*
+ * Arrow, n tiles, arrow: n + 2 slots of one width, so the arrows and the icons stand at equal steps
+ * (the user, 2026-12-23). --slot is a share of the row's width; the tiles fill the middle n slots, no gap.
+ */
+.scroller {
+  --n: 4;
+  --arrow: 48px;
+  --slot: calc(100% / (var(--n) + 2));
+  position: relative;
+  padding: 0 var(--slot);
+}
+@media (min-width: 1000px) { .scroller { --n: 6; } }
+@media (min-width: 1280px) { .scroller { --n: 8; } }
+@media (max-width: 520px) { .scroller { --n: 3; --arrow: 32px; } }
+.tiles {
+  display: grid;
+  grid-auto-flow: column;
+  /* a whole number of tiles in view, never a cut one at the edge */
+  grid-auto-columns: calc(100% / var(--n));
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.tiles::-webkit-scrollbar { display: none; }
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-2) 2px;
+  border-radius: var(--radius);
+  text-align: center;
+  scroll-snap-align: start;
+}
+.tile:hover { background: var(--surface); }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; color: var(--brand-strong); }
+.name {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  /* two lines, always the same height: narrow enough that two-word names wrap */
+  max-width: 96px;
+  min-height: calc(2 * 1.3em);
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tile:hover .name { color: var(--brand-strong); }
+.free .name { font-weight: 700; }
+.ghost .icon { opacity: 0.4; }
+
+/* each arrow in the middle of its end slot, a little below the icon line (tile padding 8 + row padding 8) */
+.arrow {
+  position: absolute;
+  top: calc(2 * var(--space-2) + 26px - var(--arrow) / 2);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  /* the size of the search button (SearchHero .go) */
+  width: var(--arrow);
+  height: var(--arrow);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--tile);
+  color: var(--on-brand);
+  cursor: pointer;
+}
+.prev { left: calc(var(--slot) / 2 - var(--arrow) / 2); }
+.next { right: calc(var(--slot) / 2 - var(--arrow) / 2); }
+.arrow:hover:not(:disabled) { background: var(--tile-hover); }
+/* the end already reached: the same arrow as an outline */
+.arrow:disabled { background: transparent; box-shadow: inset 0 0 0 2px var(--brand-strong); color: var(--brand-strong); cursor: default; }

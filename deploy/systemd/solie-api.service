@@ -1,0 +1,22 @@
+[Unit]
+Description=Solie API (Express, :4100)
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=solie
+Group=solie
+WorkingDirectory=/srv/solie/api
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/solie/files
+
+[Install]
+WantedBy=multi-user.target

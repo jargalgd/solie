@@ -1,0 +1,36 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 400px;
+  margin: var(--space-5) auto;
+}
+/* Solie title: italic, heavy, brand colour (as the home groups') */
+.title { color: var(--brand-strong); font-size: var(--text-2xl); font-weight: 800; font-style: italic; line-height: 1.2; letter-spacing: -0.03em; }
+.lead { margin: 0; color: var(--text-muted); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-full); background: var(--surface); }
+.tab {
+  min-height: calc(var(--tap) - 4px);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tabOn { background: var(--bg); color: var(--text); }
+.row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.link {
+  min-height: var(--tap);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--brand-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+.link:disabled { color: var(--text-muted); cursor: default; }
+
+.consent { margin: 0; color: var(--text-muted); font-size: var(--text-xs); text-align: center; }
+.consent a { text-decoration: underline; }

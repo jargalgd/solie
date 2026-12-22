@@ -1,0 +1,26 @@
+/* full width, so the saved listings sit in the same grid as the home page; the form and its list stay narrow */
+.page { display: flex; flex-direction: column; gap: var(--space-5); }
+.narrow { display: flex; flex-direction: column; gap: var(--space-5); max-width: 900px; }
+/* Solie title: italic, heavy, brand colour (as the home groups') */
+.heading { color: var(--brand-strong); font-size: var(--text-2xl); font-weight: 800; font-style: italic; line-height: 1.2; letter-spacing: -0.03em; }
+/* a section's title: the Solie title a size smaller */
+.sub { margin-top: var(--space-3); color: var(--brand-strong); font-size: var(--text-xl); font-weight: 800; font-style: italic; letter-spacing: -0.02em; }
+.form { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.want { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); }
+.wantHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.wantHead > div { min-width: 0; }
+.wantHead strong { overflow-wrap: anywhere; }
+.wantMeta { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); }
+.matches { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+.wantActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dismiss {
+  margin-top: var(--space-1);
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: flex-start;
+}

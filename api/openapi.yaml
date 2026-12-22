@@ -1,0 +1,1354 @@
+openapi: 3.1.0
+info:
+  title: Solie API
+  version: 1.0.0
+  description: |
+    One API for the web and the apps (PLAN §8). Base path /api/v1.
+    Answers are `{ data, next }`; errors are `{ error: { code, message, fields } }` — clients decide on `code`.
+    Ids are strings, money is an integer number of tögrög, dates are ISO 8601 UTC.
+    Web: the refresh token is an httpOnly cookie (`solie_rt`, path /api/v1/auth) and requests that use it must come
+    from the site's origin. Apps: the refresh token is in the body; send `X-Client: ios/1.2.0`.
+servers:
+  - url: /api/v1
+tags:
+  - name: system
+  - name: auth
+  - name: users
+  - name: reference
+  - name: places
+  - name: listings
+  - name: wants
+  - name: notifications
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: The API and its database answer
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HealthAnswer' } } } }
+        '503': { $ref: '#/components/responses/Error' }
+  /config:
+    get:
+      tags: [system]
+      summary: What the app needs at start
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConfigAnswer' } } } }
+        '426': { $ref: '#/components/responses/Error' }
+  /time:
+    get:
+      tags: [system]
+      summary: The server's clock (Ulaanbaatar, UTC+8)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TimeAnswer' } } } }
+
+  /auth/otp:
+    post:
+      tags: [auth]
+      summary: Send a 6-digit code (same answer whether or not the contact has an account)
+      description: |
+        One of `phone` (8 digits, +976 optional) or `email`. SMS works only where a provider is set
+        (503 OTP_CHANNEL_UNAVAILABLE otherwise). Limits: one a minute and 5 an hour per contact, 20 an hour per IP,
+        a daily SMS total → 429 OTP_LIMIT.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Contact' } } }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/OtpAnswer' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /auth/verify:
+    post:
+      tags: [auth]
+      summary: Check the code; signs in, making the account on first use
+      description: |
+        `client: web` sets the refresh cookie and leaves `refreshToken` out of the body (Origin must be the site).
+        `client: ios | android` answers `refreshToken` in the body and sets no cookie.
+        Errors: 400 OTP_WRONG (details.attemptsLeft), 400 OTP_INVALID, 403 USER_BLOCKED, 403 ORIGIN_MISMATCH.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Contact'
+                - type: object
+                  required: [code]
+                  properties:
+                    code: { type: string, pattern: '^\d{6}$' }
+                    client: { type: string, enum: [web, ios, android], default: web }
+      responses:
+        '200': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/SignInAnswer' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: New access and refresh tokens; the old refresh token stops working
+      description: |
+        App: `{ refreshToken }` in the body. Web: no body token, the cookie is used (Origin must be the site).
+        An old refresh token coming back closes the session: 401 REFRESH_REUSED.
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshBody' } } }
+      responses:
+        '200': { description: Renewed, content: { application/json: { schema: { $ref: '#/components/schemas/SignInAnswer' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Close this session (Bearer token, else the refresh token in the body or cookie). Twice is fine.
+      security: [{ bearer: [] }, {}]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshBody' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OkAnswer' } } } }
+  /auth/logout-all:
+    post:
+      tags: [auth]
+      summary: Close every session of the account
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OkAnswer' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me:
+    get:
+      tags: [users]
+      summary: Own account
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MeAnswer' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [users]
+      summary: Change name or district
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 40 }
+                regionId: { type: [integer, 'null'], description: A level-2 region (sum / district) }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MeAnswer' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [users]
+      summary: Delete own account (anonymized; listings closed; sessions, places and wants removed)
+      description: Needs a sign-in within the last 15 minutes, else 403 REAUTH_REQUIRED.
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Deleted, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { deleted: { type: boolean } } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /users/{id}:
+    get:
+      tags: [users]
+      summary: Public profile (never phone or e-mail)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/PublicUser' } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ---- phase 2: reference data ----
+  /categories:
+    get:
+      tags: [reference]
+      summary: The two-level tree with each category's extra fields (cached 5 min)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CategoryRoot' } } } } } } }
+  /regions:
+    get:
+      tags: [reference]
+      summary: The capital and aimags, or the children of one (sums / districts)
+      parameters:
+        - { name: parent, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RegionList' } } } }
+  /regions/search:
+    get:
+      tags: [reference]
+      summary: By name, all levels
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RegionList' } } } }
+  /regions/locate:
+    post:
+      tags: [reference]
+      summary: The sum / district whose boundary holds a point (the point stays in the body)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Point' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/RegionItem' } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ---- phase 2: places ----
+  /me/places:
+    get:
+      tags: [places]
+      security: [{ bearer: [] }]
+      summary: Own saved places (Home, Work). Never a coordinate back.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Place' } } } } } } }
+    post:
+      tags: [places]
+      security: [{ bearer: [] }]
+      summary: Save a place (at most 5). The point is snapped to ~300 m before it is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, lat, lng]
+              properties:
+                label: { type: string, maxLength: 20 }
+                lat: { type: number }
+                lng: { type: number }
+                radiusKm: { type: number, enum: [0.5, 1, 3, 5, 10, 25, 50, 100], default: 3 }
+                notify: { type: boolean, description: the evening digest of new listings nearby }
+                isDefault: { type: boolean }
+      responses:
+        '201': { description: Saved, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Place' } } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /me/places/{id}:
+    patch:
+      tags: [places]
+      security: [{ bearer: [] }]
+      summary: Change label, point (lat + lng together), radius, notify, or make it the default
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Place' } } } } } }
+    delete:
+      tags: [places]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Deleted }
+
+  # ---- phase 2: pictures and listings ----
+  /images:
+    post:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      summary: One listing picture (JPEG, PNG, WebP; 10 MB). Re-encoded to WebP 320 / 640 / 1280, EXIF and GPS removed. Unused ones go after 24 h.
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } } }
+      responses:
+        '201': { description: Saved, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Image' } } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+  /images/{id}:
+    delete:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /listings:
+    get:
+      tags: [listings]
+      summary: List and search (active listings). Keyset pages of 48 (whole rows at 2, 4, 6 and 8 columns).
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: Cyrillic or Latin; synonyms count }
+        - { name: dropped, in: query, schema: { type: string, enum: ['1'] }, description: «Хямдарсан» — price lowered in the last 30 days }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 48, default: 48 }, description: A shorter page (the home page's groups) }
+        - { name: category, in: query, schema: { type: string }, description: a root takes its children }
+        - { name: region, in: query, schema: { type: string }, description: aimag / capital or sum / district }
+        - { name: way, in: query, schema: { type: string, examples: ['swap,free'] }, description: 'any of swap, sale, offers, free' }
+        - { name: price_min, in: query, schema: { type: integer } }
+        - { name: price_max, in: query, schema: { type: integer }, description: free listings pass }
+        - { name: condition, in: query, schema: { type: string, examples: ['new,like_new'] } }
+        - { name: attr.<key>, in: query, schema: { type: string }, description: 'a field marked filter in the category (with category = a level-2 id)' }
+        - { name: sort, in: query, schema: { type: string, enum: [new, price_asc, price_desc], default: new } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      summary: Create (a draft, or published at once with publish true). Send Idempotency-Key.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ListingInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ListingAnswer' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /listings/nearby:
+    post:
+      tags: [listings]
+      summary: «From me». The point is in the body (rounded, never stored or logged), or a saved place's id. Same filters as GET /listings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+                placeId: { type: string }
+                radiusKm: { type: number, enum: [0.5, 1, 3, 5, 10, 25, 50, 100], description: none = all }
+                sort: { type: string, enum: [near, new, price_asc, price_desc], default: near }
+                q: { type: string }
+                category: { type: string }
+                region: { type: string }
+                way: { type: array, items: { type: string, enum: [swap, sale, offers, free] } }
+                priceMin: { type: integer }
+                priceMax: { type: integer }
+                condition: { type: array, items: { type: string } }
+                attrs: { type: object, additionalProperties: { type: string } }
+                cursor: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+  /search/popular:
+    get:
+      tags: [listings]
+      summary: «Түгээмэл хайлт» — words searched by at least 3 people in two weeks, most first, as typed (cached 10 min)
+      description: >-
+        A first-page search (GET /listings or POST /listings/nearby with q) that found something counts once a day
+        per searcher. The searcher is kept only as a keyed hash that changes daily; banned words and bare numbers
+        never count. Kept 30 days.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, maxItems: 10, items: { type: string } } } } } } }
+  /sitemap/listings:
+    get:
+      tags: [listings]
+      summary: For the sitemap (PLAN N-09) — the newest 45 000 public listings, id and last change (cached an hour)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object, properties: { id: { type: string }, updatedAt: { type: string, format: date-time } } } } } } } } }
+  /listings/{id}:
+    get:
+      tags: [listings]
+      summary: Detail. Drafts, hidden and closed listings only for their owner. Signed in with a saved place → distanceFrom.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListingAnswer' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      summary: Change (draft, active or hidden). An active one is matched again when title, category, price, way or place change.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ListingInput' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListingAnswer' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      summary: A draft is deleted; an active or hidden one is closed
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { deleted: { type: boolean }, closed: { type: boolean } } } } } } } }
+  /listings/{id}/{action}:
+    post:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      summary: 'publish (draft / hidden → active), hide, bump (once in 24 h: 429 BUMP_TOO_SOON), close'
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [publish, hide, bump, close] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListingAnswer' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /listings/{id}/favorite:
+    put:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Saved } }
+    delete:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Removed } }
+  /me/favorites:
+    get:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+  /me/listings:
+    get:
+      tags: [listings]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, draft, hidden, done], default: active } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+  /users/{id}/listings:
+    get:
+      tags: [listings]
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+
+  # ---- phase 2: wants and matches ----
+  /wants:
+    get:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Want' } } } } } } }
+    post:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      summary: What I look for (at most 20 active). The listings already there show in its matches; new ones send an alert.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WantInput' } } } }
+      responses:
+        '201': { description: Saved, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Want' } } } } } }
+  /wants/{id}:
+    patch:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/WantInput' }, { type: object, properties: { status: { type: string, enum: [active, paused, found] } } }] } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Want' } } } } } }
+    delete:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Deleted } }
+  /wants/{id}/matches:
+    get:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      summary: Listings that fit (mutual first); each card has match { id, kind }
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CardPage' } } } }
+  /matches/{id}/dismiss:
+    post:
+      tags: [wants]
+      security: [{ bearer: [] }]
+      summary: «Хамаагүй»
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: OK } }
+
+  # ---- phase 2: notifications ----
+  /notifications:
+    get:
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      summary: Newest first, with the words to show (title, body, link)
+      parameters: [{ name: cursor, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } }, next: { type: [string, 'null'] } } } } } }
+  /notifications/unread:
+    get:
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { unread: { type: integer } } } } } } } }
+  /notifications/read:
+    post:
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      summary: Mark read (ids, or all when none)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { ids: { type: array, items: { type: string } } } } } } }
+      responses: { '200': { description: OK } }
+  /me/notification-prefs:
+    get:
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPrefs' } } } } } }
+    put:
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPrefs' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPrefs' } } } } } }
+
+  /listings/{id}/offers:
+    post:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      summary: An offer (PLAN §4.3). A second one by the same person replaces their pending one (countered).
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey', required: true }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OfferInput' } } } }
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { $ref: '#/components/schemas/OfferAnswer' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { description: FREE_REQUESTS_LIMIT (10 free requests a day) }
+    get:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      summary: The owner only; open offers on one listing
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OfferPage' } } } }
+  /offers:
+    get:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: box, in: query, schema: { type: string, enum: [in, out], default: in }, description: in = on my listings, out = mine on others' }
+        - { name: state, in: query, schema: { type: string, enum: [open, done], default: open } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OfferPage' } } } }
+  /offers/{id}:
+    get:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      summary: The two sides only (others 404); with history (earlier versions)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OfferAnswer' } } } }
+  /offers/{id}/{action}:
+    post:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      summary: >-
+        accept / decline (the side that did not make this version), cancel (the maker while pending; either side once
+        accepted, the listings are active again), confirm («Болсон»; both → completed). Accept locks every listing of
+        the offer; when one is no longer active → 409 LISTING_NOT_AVAILABLE.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [accept, decline, cancel, confirm] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OfferAnswer' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /offers/{id}/counter:
+    post:
+      tags: [offers]
+      security: [{ bearer: [] }]
+      summary: A new version from the answering side; the old one becomes countered (not for free requests)
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OfferTerms' } } } }
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { $ref: '#/components/schemas/OfferAnswer' } } } }
+  /listings/{id}/conversation:
+    post:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: The buyer opens (or reopens) the chat about a listing
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Conversation' } } } } } }
+  /conversations:
+    get:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Conversation' } }, next: { type: [string, 'null'] } } } } } }
+  /conversations/unread:
+    get:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { unread: { type: integer } } } } } } } }
+  /conversations/{id}:
+    get:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Conversation' } } } } } }
+  /conversations/{id}/messages:
+    get:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: Oldest first. before = older page (30); after = what a reconnecting client missed (up to 200)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: before, in: query, schema: { type: string } }
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Message' } }, next: { type: [string, 'null'] } } } } } }
+    post:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: The same clientId again returns the first message (200) instead of a second one
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [clientId, body], properties: { clientId: { type: string, format: uuid }, body: { type: string, maxLength: 2000 } } } } }
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Message' } } } } } }
+  /conversations/{id}/images:
+    post:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: A picture into the chat (private, kept 30 days)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, required: [file, clientId], properties: { file: { type: string, format: binary }, clientId: { type: string, format: uuid } } } } }
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Message' } } } } } }
+  /conversations/{id}/read:
+    post:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [upTo], properties: { upTo: { type: string } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { readId: { type: string } } } } } } } }
+  /messages/{id}/image:
+    get:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: A chat picture, for the two people only; 410 IMAGE_EXPIRED after 30 days
+      parameters: [{ $ref: '#/components/parameters/Id' }, { name: size, in: query, schema: { type: string, enum: [t, l], default: l } }]
+      responses:
+        '200': { description: WebP, content: { image/webp: {} } }
+        '410': { $ref: '#/components/responses/Error' }
+  /ws-ticket:
+    post:
+      tags: [chat]
+      security: [{ bearer: [] }]
+      summary: >-
+        A one-use key (30 s) for the socket at /api/v1/ws?ticket=… (the access token never goes into a URL). The socket
+        carries signals only: { type: message | read | offer | hello | pong }. The client may send
+        { type: focus, conversationId } (no notification while that chat is open) and { type: ping }.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { ticket: { type: string }, expiresIn: { type: integer } } } } } } } }
+  # ---- phase 5: blocks, reports, reviews ----
+  /blocks:
+    get:
+      tags: [safety]
+      security: [{ bearer: [] }]
+      summary: The people I blocked, newest first
+      parameters: [{ $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object, properties: { user: { $ref: '#/components/schemas/PublicUser' }, blockedAt: { type: string, format: date-time } } } }, next: { type: [string, 'null'] } } } } } }
+  /blocks/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+    put:
+      tags: [safety]
+      security: [{ bearer: [] }]
+      summary: >-
+        Block someone. Their open offers with me end (reserved listings are free again); from then on neither sees the
+        other's listings or profile, cannot write or make offers, and is not matched. They are not told. 400 BLOCK_SELF.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { blocked: { type: boolean }, offersEnded: { type: integer } } } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [safety]
+      security: [{ bearer: [] }]
+      summary: Lift my block
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { blocked: { type: boolean } } } } } } } }
+  /reports:
+    post:
+      tags: [safety]
+      security: [{ bearer: [] }]
+      summary: >-
+        Report a listing, person, chat (members only) or review. One open report per person and target: a repeat answers
+        200 with the open one. reason other needs a few words. 400 REPORT_OWN, 404 REPORT_TARGET_NOT_FOUND, 429 REPORT_LIMIT.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [targetType, targetId, reason], properties: { targetType: { type: string, enum: [listing, user, conversation, review] }, targetId: { type: string }, reason: { type: string, enum: [prohibited, fraud, fake, abuse, spam, other] }, body: { type: string, maxLength: 1000 } } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { id: { type: string }, created: { type: boolean } } } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { id: { type: string }, created: { type: boolean } } } } } } } }
+  /offers/{id}/review:
+    post:
+      tags: [reviews]
+      security: [{ bearer: [] }]
+      summary: Rate the other side of a completed deal, once, within 30 days. 409 OFFER_NOT_COMPLETED | REVIEW_EXISTS, 403 REVIEW_TOO_LATE.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, maxLength: 1000 } } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { id: { type: string }, rating: { type: integer } } } } } } } }
+  /users/{id}/reviews:
+    get:
+      tags: [reviews]
+      summary: Reviews a person got, newest first
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Cursor' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Review' } }, next: { type: [string, 'null'] } } } } } }
+
+  # ---- phase 5: admin (moderator or admin; a TOTP code on this session within 12 h; every write in audit_logs) ----
+  /admin/2fa:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Staff only, before the second step too
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { enabled: { type: boolean }, verified: { type: boolean }, until: { type: [string, 'null'], format: date-time }, role: { type: string } } } } } } } }
+  /admin/2fa/setup:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: A new authenticator secret, shown once (only while not enabled; 409 ADMIN_2FA_ENABLED)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { secret: { type: string }, uri: { type: string } } } } } } } }
+  /admin/2fa/enable:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: The first right code turns it on and counts as this session's step. 400 ADMIN_2FA_WRONG; 5 tries / 15 min.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TotpCode' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/StepUp' } } } } } }
+  /admin/2fa/verify:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: This session's second step, good for 12 hours. 5 tries / 15 min.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TotpCode' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/StepUp' } } } } } }
+  /admin/stats:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Counts for the front page. 403 FORBIDDEN | ADMIN_2FA_SETUP_REQUIRED | ADMIN_2FA_REQUIRED on every /admin route.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, additionalProperties: { type: integer } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /admin/metrics:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: The pilot numbers (PLAN §13 «Хэмжих») over the last `days`; demo and load-test accounts left out. Rates in %.
+      parameters: [{ name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      days: { type: integer }
+                      listingsActive: { type: integer }
+                      listingsNew: { type: integer }
+                      peopleNew: { type: integer }
+                      matches: { type: integer }
+                      offers: { type: integer }
+                      deals: { type: integer }
+                      dealRate: { type: [number, 'null'] }
+                      byKind: { type: object, additionalProperties: { type: object, properties: { offers: { type: integer }, deals: { type: integer }, rate: { type: [number, 'null'] } } } }
+                      alerts: { type: integer }
+                      alertOpenRate: { type: [number, 'null'] }
+                      reports: { type: integer }
+                      reportRate: { type: [number, 'null'] }
+  /admin/reports:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: The queue (open, oldest first) or handled ones (newest first)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved, rejected], default: open } }
+        - { name: type, in: query, schema: { type: string, enum: [listing, user, conversation, review] } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Report' } }, next: { type: [string, 'null'] } } } } } }
+  /admin/reports/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: One report with what it points at. A reported chat's last 100 messages; reading them is logged (conversation.view).
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { allOf: [{ $ref: '#/components/schemas/Report' }, { type: object, properties: { target: { type: [object, 'null'] } } }] } } } } } }
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: >-
+        Resolve (with an action) or reject. Every open report on the same target closes too; each reporter is told.
+        block_user closes the account the report is about (the user, the listing's owner, the review's writer, the
+        other side of the chat). 409 REPORT_HANDLED, 400 REPORT_ACTION_INVALID.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [resolve, reject] }, action: { type: string, enum: [none, remove_listing, block_user, remove_review], default: none }, note: { type: string, maxLength: 500 } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { id: { type: string }, status: { type: string }, action: { type: string }, closed: { type: integer } } } } } } } }
+  /admin/listings:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: title part or id }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: userId, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/listings/{id}/remove:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Take a listing down; its open offers end and the owner is told
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/listings/{id}/restore:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Back to the owner as hidden
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/users:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: By id, name part, or an exact phone / e-mail (found, never shown)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [active, blocked] } }
+        - { name: role, in: query, schema: { type: string, enum: [user, moderator, admin] } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/StaffUser' } }, next: { type: [string, 'null'] } } } } } }
+  /admin/users/{id}:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/StaffUser' } } } } } }
+  /admin/users/{id}/block:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Close an account (sessions end, open offers end, listings disappear). Staff accounts only by an admin.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/users/{id}/unblock:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/users/{id}/role:
+    put:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Admin only; not one's own. The person signs in again.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [user, moderator, admin] } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/reviews/{id}:
+    delete:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Take a review down; the rating is recounted
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/categories:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/categories/{id}:
+    patch:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Admin only
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, isActive: { type: boolean }, sortOrder: { type: integer }, icon: { type: string } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/regions/{id}:
+    patch:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Admin only
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, isActive: { type: boolean }, sortOrder: { type: integer } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/synonyms:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+    put:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [word, canonical], properties: { word: { type: string }, canonical: { type: string } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/synonyms/{word}:
+    delete:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters: [{ name: word, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/banned-words:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+    put:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [word, action], properties: { word: { type: string }, action: { type: string, enum: [reject, review] } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/banned-words/{word}:
+    delete:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters: [{ name: word, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/audit:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: targetType, in: query, schema: { type: string } }
+        - { name: targetId, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/jobs/failed:
+    get:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Admin only
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+  /admin/jobs/{id}/retry:
+    post:
+      tags: [admin]
+      security: [{ bearer: [] }]
+      summary: Admin only
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: object } } } } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }
+    Cursor: { name: cursor, in: query, schema: { type: string }, description: the previous answer's next }
+    IdempotencyKey: { name: Idempotency-Key, in: header, schema: { type: string, minLength: 8, maxLength: 128 } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, fields]
+          properties:
+            code: { type: string, examples: [VALIDATION, UNAUTHORIZED, TOKEN_EXPIRED, OTP_WRONG, UPDATE_REQUIRED] }
+            message: { type: string, description: For the person, Mongolian }
+            fields: { type: object, additionalProperties: { type: string } }
+            details: { type: object }
+    Contact:
+      type: object
+      description: Exactly one of phone or email
+      properties:
+        phone: { type: string, examples: ['99112233'] }
+        email: { type: string, format: email }
+    RefreshBody:
+      type: object
+      properties:
+        refreshToken: { type: string, description: Apps only }
+    OkAnswer:
+      type: object
+      properties: { data: { type: object, properties: { ok: { type: boolean } } } }
+    OtpAnswer:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            sent: { type: boolean }
+            expiresIn: { type: integer, description: seconds }
+    Region:
+      type: [object, 'null']
+      properties:
+        id: { type: string }
+        name: { type: string }
+    Rating:
+      type: object
+      properties:
+        average: { type: [number, 'null'] }
+        count: { type: integer }
+    Me:
+      type: object
+      required: [id, displayName, role, rating, dealsCount, createdAt]
+      properties:
+        id: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        displayName: { type: string }
+        avatar: { type: [string, 'null'] }
+        role: { type: string, enum: [user, moderator, admin] }
+        region: { $ref: '#/components/schemas/Region' }
+        rating: { $ref: '#/components/schemas/Rating' }
+        dealsCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    PublicUser:
+      type: object
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        avatar: { type: [string, 'null'] }
+        region: { $ref: '#/components/schemas/Region' }
+        rating: { $ref: '#/components/schemas/Rating' }
+        dealsCount: { type: integer }
+        deleted: { type: boolean }
+        isBlocked: { type: boolean, description: GET /users/:id only, the reader blocked this person }
+        createdAt: { type: string, format: date-time }
+    MeAnswer:
+      type: object
+      properties: { data: { $ref: '#/components/schemas/Me' } }
+    SignInAnswer:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [user, accessToken, expiresIn]
+          properties:
+            user: { $ref: '#/components/schemas/Me' }
+            accessToken: { type: string }
+            expiresIn: { type: integer, description: seconds (900) }
+            refreshToken: { type: string, description: Apps only }
+            isNew: { type: boolean, description: verify only — the account was made now }
+    HealthAnswer:
+      type: object
+      properties: { data: { type: object, properties: { ok: { type: boolean }, db: { type: string } } } }
+    ConfigAnswer:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            pilot:
+              type: [object, 'null']
+              description: >-
+                The pilot (PLAN §13 phase 6) while it runs: listings go up only in these regions and categories (free
+                ones in any category); POST/PATCH /listings answer 422 PILOT_AREA_ONLY / PILOT_CATEGORY_ONLY outside.
+                Null when there is no limit.
+              properties:
+                regions: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } } } }
+                categories: { type: array, items: { type: object, properties: { slug: { type: string }, name: { type: string } } } }
+            minAppVersion: { type: string }
+            radiiKm: { type: array, items: { type: integer } }
+            pageSize: { type: integer }
+            otp: { type: object, properties: { length: { type: integer }, expiresIn: { type: integer } } }
+    TimeAnswer:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            now: { type: string, format: date-time }
+            epochMs: { type: integer }
+            timeZone: { type: string }
+            utcOffsetMin: { type: integer }
+    Point:
+      type: object
+      required: [lat, lng]
+      properties: { lat: { type: number, minimum: 41, maximum: 53 }, lng: { type: number, minimum: 87, maximum: 120 } }
+    RegionItem:
+      type: object
+      properties:
+        id: { type: string }
+        parentId: { type: [string, 'null'] }
+        level: { type: integer, enum: [1, 2, 3] }
+        kind: { type: string, examples: [capital, aimag, district, sum] }
+        name: { type: string }
+        parentName: { type: string }
+    RegionList:
+      type: object
+      properties: { data: { type: array, items: { $ref: '#/components/schemas/RegionItem' } } }
+    CategoryField:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [text, number, select] }
+        options: { type: array, items: { type: string } }
+        required: { type: boolean }
+        filter: { type: boolean }
+    Category:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        icon: { type: [string, 'null'] }
+        hasCondition: { type: boolean }
+        fields: { type: array, items: { $ref: '#/components/schemas/CategoryField' } }
+    CategoryRoot:
+      allOf:
+        - { $ref: '#/components/schemas/Category' }
+        - { type: object, properties: { children: { type: array, items: { $ref: '#/components/schemas/Category' } } } }
+    Place:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: string }
+        point:
+          type: object
+          description: The saved point, already snapped (~300 m). Only ever answered to its owner (/me/places).
+          properties: { lat: { type: number }, lng: { type: number } }
+        region: { type: [object, 'null'], properties: { id: { type: string }, name: { type: string }, parentName: { type: string } } }
+        radiusKm: { type: number }
+        notify: { type: boolean }
+        isDefault: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Image:
+      type: object
+      properties:
+        id: { type: string }
+        thumb: { type: string, examples: [/files/listings/202612/abc-t.webp] }
+        medium: { type: string }
+        large: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+    Card:
+      type: object
+      description: A listing in a list. No coordinates, only the region and a distance in metres.
+      properties:
+        id: { type: string }
+        title: { type: string }
+        price: { type: [integer, 'null'] }
+        priceBefore: { type: [integer, 'null'], description: «Хямдарсан» — the higher price before a drop in the last 30 days }
+        isFree: { type: boolean }
+        acceptsSwap: { type: boolean }
+        acceptsSale: { type: boolean }
+        acceptsOffers: { type: boolean }
+        condition: { type: [string, 'null'], enum: [new, like_new, used, repair, null] }
+        status: { type: string, enum: [draft, active, reserved, swapped, sold, given, closed, hidden, removed] }
+        category: { type: object, properties: { id: { type: string }, slug: { type: string }, name: { type: string } } }
+        region: { type: object, properties: { id: { type: string }, name: { type: string }, parentName: { type: [string, 'null'] } } }
+        image: { oneOf: [{ $ref: '#/components/schemas/Image' }, { type: 'null' }] }
+        imageCount: { type: integer, description: How many pictures the listing has }
+        distanceM: { type: [integer, 'null'] }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        bumpedAt: { type: [string, 'null'], format: date-time }
+        match: { type: object, properties: { id: { type: string }, kind: { type: string, enum: [want, mutual] } } }
+    Listing:
+      allOf:
+        - { $ref: '#/components/schemas/Card' }
+        - type: object
+          properties:
+            body: { type: string }
+            attrs: { type: object }
+            images: { type: array, items: { $ref: '#/components/schemas/Image' } }
+            approximate: { type: boolean, description: placed at the district's centre }
+            owner: { $ref: '#/components/schemas/PublicUser' }
+            views: { type: integer }
+            favorites: { type: integer }
+            isMine: { type: boolean }
+            isFavorite: { type: boolean }
+            distanceFrom: { type: [object, 'null'], properties: { label: { type: string }, distanceM: { type: integer } } }
+            wantedBy: { type: [integer, 'null'], description: owner only, when 3 or more people's wants fit }
+            offers: { type: object, properties: { pending: { type: integer }, price: { type: integer } }, description: counts only, never amounts }
+            myOffer: { type: [object, 'null'], properties: { id: { type: string }, kind: { type: string }, status: { type: string } } }
+            conversationId: { type: [string, 'null'] }
+    ListingInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 2, maxLength: 100 }
+        body: { type: string, maxLength: 4000 }
+        categoryId: { type: integer, description: level 2 }
+        condition: { type: [string, 'null'], enum: [new, like_new, used, repair, null] }
+        attrs: { type: object }
+        way: { type: string, enum: [swap, swap_sale, sale, offers, free], default: swap, description: PLAN §4.2 }
+        acceptsOffers: { type: boolean, description: with swap_sale }
+        price: { type: [integer, 'null'], description: needed for swap_sale and sale }
+        place:
+          oneOf:
+            - { $ref: '#/components/schemas/Point' }
+            - { type: object, required: [placeId], properties: { placeId: { type: string } } }
+            - { type: object, required: [regionId], properties: { regionId: { type: integer, description: the district's centre, «approximately» } } }
+        imageIds: { type: array, maxItems: 10, items: { type: string }, description: in order; at least one to publish }
+        publish: { type: boolean, description: create only }
+    ListingAnswer:
+      type: object
+      properties: { data: { $ref: '#/components/schemas/Listing' } }
+    CardPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Card' } }
+        next: { type: [string, 'null'] }
+    WantInput:
+      type: object
+      properties:
+        text: { type: string, minLength: 2, maxLength: 100 }
+        categoryId: { type: [integer, 'null'] }
+        maxPrice: { type: [integer, 'null'] }
+        bySwap: { type: boolean, default: true }
+        byBuy: { type: boolean, default: true }
+        byFree: { type: boolean, default: true }
+        placeId: { type: [string, 'null'] }
+        radiusKm: { type: number, enum: [0.5, 1, 3, 5, 10, 25, 50, 100] }
+        regionId: { type: [integer, 'null'], description: aimag / capital or district, instead of a place }
+    Want:
+      type: object
+      properties:
+        id: { type: string }
+        text: { type: string }
+        category: { type: [object, 'null'] }
+        maxPrice: { type: [integer, 'null'] }
+        bySwap: { type: boolean }
+        byBuy: { type: boolean }
+        byFree: { type: boolean }
+        place: { type: [object, 'null'], properties: { id: { type: string }, label: { type: string }, radiusKm: { type: number } } }
+        region: { type: [object, 'null'] }
+        status: { type: string, enum: [active, paused, found] }
+        matches: { type: integer }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [match_want, match_mutual, nearby_digest] }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        data: { type: object }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NotificationPrefs:
+      type: object
+      properties:
+        email: { type: boolean }
+        push: { type: boolean }
+        muted: { type: array, items: { type: string } }
+        quietFrom: { type: string, examples: ['22:00'] }
+        quietTo: { type: string, examples: ['08:00'] }
+        dailyLimit: { type: integer, description: alerts a day; past it they go into the evening digest }
+        types: { type: array, readOnly: true, items: { type: object, properties: { type: { type: string }, label: { type: string } } } }
+    OfferTerms:
+      type: object
+      properties:
+        itemIds: { type: array, minItems: 1, maxItems: 5, items: { type: string }, description: swap; the buyer's own active listings }
+        cash: { type: object, properties: { amount: { type: integer, minimum: 0 }, payer: { type: string, enum: [me, them] } }, description: swap; money on top }
+        amount: { type: integer, minimum: 1, description: price; equal to the price unless the listing takes offers }
+        note: { type: string, maxLength: 500 }
+    OfferInput:
+      allOf:
+        - { type: object, required: [kind], properties: { kind: { type: string, enum: [swap, price, free] } } }
+        - { $ref: '#/components/schemas/OfferTerms' }
+    Offer:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [swap, price, free] }
+        status: { type: string, enum: [pending, accepted, completed, declined, countered, cancelled, expired, closed] }
+        side: { type: string, enum: [owner, buyer], description: the reader's side }
+        madeBy: { type: string }
+        cash: { type: integer, description: the price offered, or the money on top of a swap }
+        cashPayerId: { type: [string, 'null'] }
+        note: { type: string }
+        listing: { $ref: '#/components/schemas/Card' }
+        items: { type: object, properties: { owner: { type: array, items: { $ref: '#/components/schemas/Card' } }, buyer: { type: array, items: { $ref: '#/components/schemas/Card' } } } }
+        owner: { $ref: '#/components/schemas/PublicUser' }
+        buyer: { $ref: '#/components/schemas/PublicUser' }
+        parentId: { type: [string, 'null'] }
+        expiresAt: { type: string, format: date-time }
+        ownerConfirmed: { type: boolean }
+        buyerConfirmed: { type: boolean }
+        conversationId: { type: [string, 'null'] }
+        actions: { type: array, items: { type: string, enum: [accept, decline, counter, cancel, confirm] }, description: what the reader may do now }
+        history: { type: array, items: { type: object }, description: earlier versions (GET /offers/:id only) }
+        myReview: { type: [object, 'null'], properties: { rating: { type: integer } } }
+        canReview: { type: boolean, description: completed, not rated by the reader yet, within 30 days }
+    Review:
+      type: object
+      properties:
+        id: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+        kind: { type: string, enum: [swap, price, free] }
+        listingTitle: { type: string }
+        from: { $ref: '#/components/schemas/PublicUser' }
+        createdAt: { type: string, format: date-time }
+    TotpCode: { type: object, required: [code], properties: { code: { type: string, pattern: '^\d{6}$' } } }
+    StepUp: { type: object, properties: { enabled: { type: boolean }, verified: { type: boolean }, until: { type: string, format: date-time } } }
+    Report:
+      type: object
+      properties:
+        id: { type: string }
+        targetType: { type: string, enum: [listing, user, conversation, review] }
+        targetId: { type: string }
+        reason: { type: string }
+        body: { type: string }
+        status: { type: string, enum: [open, resolved, rejected] }
+        reporter: { type: object, properties: { id: { type: string }, displayName: { type: string } } }
+        openOnTarget: { type: integer }
+        resolution: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        handledAt: { type: [string, 'null'], format: date-time }
+    StaffUser:
+      type: object
+      description: A person as staff see them; still no phone, e-mail or coordinates
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [user, moderator, admin] }
+        status: { type: string, enum: [active, blocked] }
+        blockedReason: { type: [string, 'null'] }
+        rating: { type: object, properties: { avg: { type: [number, 'null'] }, count: { type: integer } } }
+        deals: { type: integer }
+        listingsActive: { type: integer }
+        reportsAgainst: { type: integer }
+        twoFactor: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    OfferAnswer: { type: object, properties: { data: { $ref: '#/components/schemas/Offer' } } }
+    OfferPage: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Offer' } }, next: { type: [string, 'null'] } } }
+    Conversation:
+      type: object
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [owner, buyer] }
+        listing: { type: object, properties: { id: { type: string }, title: { type: string }, status: { type: string }, price: { type: [integer, 'null'] }, image: { type: [string, 'null'] } } }
+        other: { $ref: '#/components/schemas/PublicUser' }
+        lastMessage: { type: [object, 'null'], properties: { id: { type: string }, type: { type: string }, text: { type: string }, mine: { type: boolean } } }
+        unread: { type: integer }
+        myReadId: { type: string }
+        otherReadId: { type: string }
+        openOffer: { type: [object, 'null'], properties: { id: { type: string }, kind: { type: string }, status: { type: string } } }
+        blocked: { type: boolean, description: one of the two blocked the other; nobody can write }
+        iBlocked: { type: boolean }
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        conversationId: { type: string }
+        senderId: { type: [string, 'null'], description: null for a system line }
+        clientId: { type: [string, 'null'] }
+        type: { type: string, enum: [text, image, offer, system] }
+        body: { type: string }
+        offer: { type: [object, 'null'], properties: { id: { type: string }, kind: { type: string }, status: { type: string }, cash: { type: integer } } }
+        image: { type: [object, 'null'], properties: { thumb: { type: string }, large: { type: string }, width: { type: integer }, height: { type: integer } }, description: API addresses that need the bearer token }
+        imageExpired: { type: boolean }
+        createdAt: { type: string, format: date-time }

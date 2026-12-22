@@ -1,0 +1,12 @@
+.page { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; margin: 0 auto; }
+.head { display: flex; align-items: center; justify-content: space-between; }
+/* Solie title: italic, heavy, brand colour (as the home groups') */
+.heading { color: var(--brand-strong); font-size: var(--text-2xl); font-weight: 800; font-style: italic; line-height: 1.2; letter-spacing: -0.03em; }
+.settings { min-height: var(--control); display: inline-flex; align-items: center; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--text); font-weight: 600; }
+.settings:hover { border-color: var(--brand-strong); color: var(--brand-strong); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.item { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); }
+.item span { color: var(--text-muted); font-size: var(--text-sm); }
+.item small { color: var(--text-muted); font-size: var(--text-xs); }
+.unread { background: var(--brand-soft); border-radius: var(--radius-sm); }
+.headLinks { display: flex; gap: var(--space-2); }
